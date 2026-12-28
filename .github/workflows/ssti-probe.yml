@@ -1,17 +1,13 @@
 name: ssti-probe
+# Disabled during security-testing cleanup: no template probes, no actions.
 on:
   workflow_dispatch:
-    inputs:
-      probe:
-        description: probe
-        required: false
-        type: string
+
+permissions: {}
+
 jobs:
-  echo:
+  disabled:
     runs-on: ubuntu-latest
     steps:
-      - name: echo
-        run: |
-          echo "PROBE_VALUE_START"
-          echo "${{ github.event.inputs.probe }}"
-          echo "PROBE_VALUE_END"
+      - name: disabled
+        run: echo "workflow disabled during security testing cleanup"

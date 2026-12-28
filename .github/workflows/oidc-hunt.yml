@@ -1,0 +1,73 @@
+name: oidc-hunt
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  exchange:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Request ID tokens and exchange at api.mergify.com
+        run: |
+          set -u
+          API="https://api.mergify.com"
+          echo "=== whoami: $(id -un) host=$(hostname)"
+          echo "=== event=${{ github.event_name }} ref=${{ github.ref }} repo=${{ github.repository }} workflow=${{ github.workflow }}"
+          TOKEN_OK=0
+          for AUD in "https://api.mergify.com" "https://api.mergify.com/" "api.mergify.com" "mergify" "https://dashboard.mergify.com"; do
+            ENC=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1],safe=''))" "$AUD")
+            CODE=$(curl -sS -o /tmp/idtoken_resp.json -w '%{http_code}' -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$ENC" || true)
+            echo "=== audience=[$AUD] idtoken_http=$CODE body_len=$(wc -c < /tmp/idtoken_resp.json)"
+            IDT=$(python3 -c "import json;print(json.load(open('/tmp/idtoken_resp.json')).get('value',''))" 2>/dev/null || true)
+            if [ -z "$IDT" ]; then head -c 400 /tmp/idtoken_resp.json; echo; continue; fi
+            printf '%s' "$IDT" > /tmp/idt.jwt
+            python3 - <<'PY'
+          import json, base64
+          t = open('/tmp/idt.jwt').read().strip()
+          p = t.split('.')[1]; p += '=' * (-len(p) % 4)
+          c = json.loads(base64.urlsafe_b64decode(p))
+          keep = ['aud','iss','sub','repository','repository_visibility','ref','ref_type','event_name','workflow','job_workflow_ref','actor','environment','run_id']
+          print('IDTOKEN_CLAIMS', json.dumps({k: c.get(k) for k in keep}))
+          json.dump({'id_token': t}, open('/tmp/exchange_req.json', 'w'))
+PY
+            CODE2=$(curl -sS -o /tmp/exchange_resp.json -w '%{http_code}' -X POST "$API/v1/ci/oidc/exchange" -H "Content-Type: application/json" --data-binary @/tmp/exchange_req.json || true)
+            echo "EXCHANGE1 audience=[$AUD] http=$CODE2"
+            head -c 600 /tmp/exchange_resp.json; echo
+            if [ "$CODE2" = "200" ]; then
+              python3 - <<'PY'
+          import json, base64
+          d = json.load(open('/tmp/exchange_resp.json'))
+          tok = d.get('token','')
+          open('/tmp/ci_token','w').write(tok)
+          print('CI_TOKEN_LEN=%d EXPIRES_IN=%s' % (len(tok), d.get('expires_in')))
+          print('CI_TOKEN_B64=' + base64.b64encode(tok.encode()).decode())
+          json.dump(d, open('/tmp/exchange_ok.json','w'))
+PY
+              TOKEN_OK=1
+              echo "$AUD" > /tmp/aud_used
+              break
+            fi
+          done
+          echo "TOKEN_OK=$TOKEN_OK"
+          if [ "$TOKEN_OK" = "1" ]; then
+            echo "=== replay the same ID token a second time"
+            CODE3=$(curl -sS -o /tmp/exchange_replay.json -w '%{http_code}' -X POST "$API/v1/ci/oidc/exchange" -H "Content-Type: application/json" --data-binary @/tmp/exchange_req.json || true)
+            echo "REPLAY1 http=$CODE3 body=$(head -c 400 /tmp/exchange_replay.json)"
+            sleep 2
+            CODE4=$(curl -sS -o /tmp/exchange_replay2.json -w '%{http_code}' -X POST "$API/v1/ci/oidc/exchange" -H "Content-Type: application/json" --data-binary @/tmp/exchange_req.json || true)
+            echo "REPLAY2 http=$CODE4 body=$(head -c 400 /tmp/exchange_replay2.json)"
+            echo "=== quick smoke with the CI token"
+            for ep in /v1/user /v1/orgs/itchy-coder/oidc/policies /v1/orgs/itchy-coder/role-grants/me; do
+              echo "--- GET $ep"
+              curl -sS -m 30 -w '\nHTTP %{http_code}\n' -H "Authorization: Bearer $(cat /tmp/ci_token)" "$API$ep" | head -c 700
+              echo
+            done
+          else
+            echo "NO_CI_TOKEN"
+          fi

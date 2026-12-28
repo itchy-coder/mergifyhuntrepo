@@ -1,0 +1,17 @@
+name: ssti-probe
+on:
+  workflow_dispatch:
+    inputs:
+      probe:
+        description: probe
+        required: false
+        type: string
+jobs:
+  echo:
+    runs-on: ubuntu-latest
+    steps:
+      - name: echo
+        run: |
+          echo "PROBE_VALUE_START"
+          echo "${{ github.event.inputs.probe }}"
+          echo "PROBE_VALUE_END"

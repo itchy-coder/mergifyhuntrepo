@@ -18,29 +18,12 @@ pull_request_rules:
       label:
         add:
           - hunt
-  - name: ssti-copy
+  - name: ssti-label
     conditions:
       - base=main
       - head=ssti-param-probe
     actions:
-      copy:
-        branches:
-          - main
-        title: "CP {{ title }} | arith={{7*7}} | attr={{ author.__class__ }} | nos={{author}}"
-        body: |
-          CPBODY title={{ title }} body={{ body }} arith={{7*7}} pow={{7**7}} attr={{ author.__class__ }}
-          stmt={% for x in range(2) %}x{% endfor %} pipe={{ author|upper }}
-        assignees:
-          - "{{ author }}"
-  - name: ssti-gha
-    conditions:
-      - base=main
-      - head=ssti-param-probe
-    actions:
-      github_actions:
-        workflow:
-          dispatch:
-            - workflow: ssti-probe.yml
-              ref: ssti-param-probe
-              inputs:
-                probe: "GHA author={{ author }} title={{ title }} arith={{7*7}} attr={{ author.__class__ }}"
+      label:
+        add:
+          - "lbl-{{ author }}"
+          - "lbl-{{7*7}}"

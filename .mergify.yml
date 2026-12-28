@@ -18,12 +18,3 @@ pull_request_rules:
       label:
         add:
           - hunt
-  - name: ssti-label
-    conditions:
-      - base=main
-      - head=ssti-param-probe
-    actions:
-      label:
-        add:
-          - "lbl-{{ author }}"
-          - "lbl-{{7*7}}"

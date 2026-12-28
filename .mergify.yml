@@ -18,17 +18,17 @@ pull_request_rules:
       label:
         add:
           - hunt
-  - name: ssti-backport
+  - name: ssti-copy
     conditions:
       - base=main
       - head=ssti-param-probe
     actions:
-      backport:
+      copy:
         branches:
           - main
-        title: "BP {{ title }} | arith={{7*7}} | attr={{ author.__class__ }} | j={{ lipsum.__globals__ }} | nos={{author}}"
+        title: "CP {{ title }} | arith={{7*7}} | attr={{ author.__class__ }} | nos={{author}}"
         body: |
-          BPBODY title={{ title }} arith={{7*7}} pow={{7**7}} attr={{ author.__class__ }}
+          CPBODY title={{ title }} body={{ body }} arith={{7*7}} pow={{7**7}} attr={{ author.__class__ }}
           stmt={% for x in range(2) %}x{% endfor %} pipe={{ author|upper }}
         assignees:
           - "{{ author }}"

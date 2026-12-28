@@ -4,12 +4,14 @@ scopes:
       frontend:
         include:
           - apps/web/**/*
+          - .github/workflows/**
       backend:
         include:
           - src/**/*
+          - .github/workflows/**
     barrier_files:
       include:
-        - .github/workflows/**
+        - '**/*'
 pull_request_rules:
   - name: hunt-label
     conditions:
